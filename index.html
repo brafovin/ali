@@ -42,10 +42,11 @@ button.big{font-size:clamp(16px,3.4vmin,36px);padding:1.4vmin 5vmin;background:l
     <div class="row" id="diff">
       <button data-d="0">Leicht</button><button data-d="1" class="on">Normal</button><button data-d="2">Schwer</button>
     </div>
+    <div class="row" id="mode"><button data-m="0" class="on">1 Spieler</button><button data-m="1">2 Spieler</button></div>
     <button class="big" id="start">Kampf beginnen</button>
     <div class="keys">
       <b>A</b> <b>D</b> laufen &nbsp;·&nbsp; <b>W</b> springen &nbsp;·&nbsp; <b>J</b> / <b>Leertaste</b> / Mausklick = Schwerthieb &nbsp;·&nbsp; <b>K</b> / <b>Shift</b> = Schild<br>
-      Das Publikum wirft Essen in die Arena – lauf drüber und heile dich! Wer zuerst 2 Runden gewinnt, siegt.
+      Das Publikum wirft Essen in die Arena – lauf drüber und heile dich! Wer zuerst 2 Runden gewinnt, siegt.<br>2 Spieler: Spieler 2 nutzt <b>←</b> <b>→</b> <b>↑</b> laufen/springen, <b>Enter</b> Hieb, <b>↓</b> Schild &nbsp;·&nbsp; <b>P</b> Pause
     </div>
   </div>
 
@@ -280,13 +281,13 @@ const DIFF=[
   {atk:1.1,block:.18,dodge:.05,spd:.82,dmg:.8,name:'Leicht'},
   {atk:2.0,block:.42,dodge:.1,spd:.95,dmg:1,name:'Normal'},
   {atk:3.2,block:.68,dodge:.16,spd:1.05,dmg:1.12,name:'Schwer'}];
-let diff=1,state='menu',stateT=0,round=1,wins=[0,0],winner=-1,timeScale=1,hitstop=0,shake=0,koSlow=0;
+let mode2=false,paused=false,diff=1,state='menu',stateT=0,round=1,wins=[0,0],winner=-1,timeScale=1,hitstop=0,shake=0,koSlow=0;
 const NAMES=['Brutus der Eiserne','Maximus','Spartakus','Kratos der Wilde','Gladius','Commodus','Aurelius der Alte'];
 let enemyName='Brutus';
 let fighters=[],foods=[],parts=[],texts=[],foodT=6;
 
 function newFighter(i){
-  return {i,name:i?enemyName:'DU',x:i?1000:280,y:GY,vx:0,vy:0,kx:0,face:i?-1:1,hp:100,ghost:100,
+  return {i,name:mode2?(i?'SPIELER 2':'SPIELER 1'):(i?enemyName:'DU'),x:i?1000:280,y:GY,vx:0,vy:0,kx:0,face:i?-1:1,hp:100,ghost:100,
     atk:-1,hitDone:false,cd:0,stun:0,flash:0,heal:0,blocking:false,dead:false,fall:0,walk:0,
     color:i?'#c0392b':'#2f6fe0',dark:i?'#7a1a12':'#1c3f8a',plume:i?'#e8c030':'#e83a3a',
     speedMul:i?DIFF[diff].spd:1,dmgMul:i?DIFF[diff].dmg:1,
@@ -309,6 +310,7 @@ addEventListener('keydown',e=>{
   const k=e.key.toLowerCase();
   if([' ','arrowleft','arrowright','arrowup','arrowdown'].includes(k))e.preventDefault();
   if(k==='m'){toggleMute();return}
+  if((k==='p'||k==='escape')&&(state==='fight'||state==='intro')){paused=!paused;return}
   keys[k]=true;initAudio();
 });
 addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false});
@@ -320,13 +322,18 @@ function bindTouch(id,k){const el=document.getElementById(id);
   el.addEventListener('pointerdown',on);el.addEventListener('pointerup',off);el.addEventListener('pointerleave',off);el.addEventListener('pointercancel',off);}
 bindTouch('tl','l');bindTouch('tr','r');bindTouch('tj','j');bindTouch('ta','a');bindTouch('tb','b');
 function playerInput(){
-  return{l:keys['a']||keys['arrowleft']||touch.l,r:keys['d']||keys['arrowright']||touch.r,
-    jump:keys['w']||keys['arrowup']||touch.j,atk:keys['j']||keys[' ']||mouseAtk||touch.a,
-    block:keys['k']||keys['shift']||keys['arrowdown']||touch.b};
+  const a2=!mode2;
+  return{l:keys['a']||(a2&&keys['arrowleft'])||touch.l,r:keys['d']||(a2&&keys['arrowright'])||touch.r,
+    jump:keys['w']||(a2&&keys['arrowup'])||touch.j,atk:keys['j']||keys[' ']||mouseAtk||touch.a,
+    block:keys['k']||keys['shift']||(a2&&keys['arrowdown'])||touch.b};
+}
+function p2Input(){
+  return{l:keys['arrowleft'],r:keys['arrowright'],jump:keys['arrowup'],atk:keys['enter']||keys['.'],block:keys['arrowdown']||keys['-']};
 }
 function toggleMute(){muted=!muted;document.getElementById('mute').textContent='Ton: '+(muted?'aus':'an');if(crowdGain)crowdGain.gain.value=muted?0:.05}
 document.getElementById('mute').onclick=e=>{toggleMute();e.target.blur()};
 document.querySelectorAll('#diff button').forEach(b=>b.onclick=()=>{diff=+b.dataset.d;document.querySelectorAll('#diff button').forEach(x=>x.classList.toggle('on',x===b))});
+document.querySelectorAll('#mode button').forEach(b=>b.onclick=()=>{mode2=b.dataset.m==='1';document.querySelectorAll('#mode button').forEach(x=>x.classList.toggle('on',x===b));document.getElementById('diff').style.display=mode2?'none':''});
 document.getElementById('start').onclick=()=>{initAudio();startMatch()};
 document.getElementById('again').onclick=()=>{initAudio();startMatch()};
 addEventListener('keydown',e=>{if((e.key==='Enter')&&(state==='menu'||(state==='match'))){initAudio();startMatch()}});
@@ -655,7 +662,7 @@ function update(dt){
     if(stateT>2.4){state='fight';stateT=0}
   }
   if(state==='fight'||state==='intro'||state==='ko'){
-    const inpP=state==='fight'?playerInput():{},inpE=state==='fight'?aiInput(E,P,dt):{};
+    const inpP=state==='fight'?playerInput():{},inpE=state==='fight'?(mode2?p2Input():aiInput(E,P,dt)):{};
     stepFighter(P,E,inpP,dt);stepFighter(E,P,inpE,dt);separate(P,E);
   }
   if(state==='fight'){
@@ -693,6 +700,7 @@ function update(dt){
 function endMatch(){
   state='match';
   const win=wins[0]>wins[1];
+  if(mode2){const h2=document.getElementById('endT');h2.textContent=(win?'SPIELER 1':'SPIELER 2')+' SIEGT!';h2.className='';document.getElementById('endS').textContent=`Die Menge jubelt! (${wins[0]}:${wins[1]})`;document.getElementById('end').classList.remove('hidden');SND.cheer();exc=1;return}
   const h=document.getElementById('endT');
   h.textContent=win?'SIEG!':'BESIEGT';h.className=win?'':'lose';
   document.getElementById('endS').textContent=win?`Die Menge jubelt deinen Namen! ${enemyName} liegt im Sand. (${wins[0]}:${wins[1]})`:`${enemyName} hat gewonnen. Die Menge buht. (${wins[0]}:${wins[1]})`;
@@ -730,14 +738,14 @@ function render(){
     drawHUD(T);
     if(state==='intro'){
       const a=Math.min(1,stateT*3);
-      if(stateT<1.5)bigText('RUNDE '+round,330,86,'#f6d77a',a,round===1?(`Du gegen ${enemyName}`):null);
+      if(stateT<1.5)bigText('RUNDE '+round,330,86,'#f6d77a',a,round===1?(mode2?'Spieler 1 gegen Spieler 2':`Du gegen ${enemyName}`):null);
       else bigText('KAMPF!',330,100,'#ff8a4a',Math.min(1,(stateT-1.5)*5)*clamp((2.4-stateT)*3,0,1));
       if(round===1&&stateT<2.4){ctx.save();ctx.textAlign='center';ctx.font=`600 19px ${FONT}`;ctx.fillStyle='#f3e6c8';ctx.lineWidth=4;ctx.strokeStyle='rgba(0,0,0,.8)';
         const s='A/D laufen · W springen · J / Leertaste Schwert · K / Shift Schild · Essen = Leben';ctx.strokeText(s,W/2,690);ctx.fillText(s,W/2,690);ctx.restore()}
     }
     if(state==='ko'){
       const a=Math.min(1,stateT*4);
-      bigText('K.O.!',320,130,'#ff5a3a',a,winner===0?'Du gewinnst die Runde!':enemyName+' gewinnt die Runde');
+      bigText('K.O.!',320,130,'#ff5a3a',a,mode2?`Spieler ${winner+1} gewinnt die Runde!`:(winner===0?'Du gewinnst die Runde!':enemyName+' gewinnt die Runde'));
     }
   }
   if(state==='fight'&&stateT<1.0&&round>0){ /* nothing */ }
@@ -748,7 +756,8 @@ function frame(now){
   if(hitstop>0){hitstop-=raw;dt=raw*.06}
   if(koSlow>0){koSlow-=raw;dt*=.35}
   shake*=Math.exp(-raw*14);
-  update(dt);render();
+  if(!paused)update(dt);render();
+  if(paused){ctx.fillStyle='rgba(0,0,0,.55)';ctx.fillRect(0,0,W,H);bigText('PAUSE',380,96,'#f6d77a',1,'P drückt weiter');}
   requestAnimationFrame(frame);
 }
 buildBack();buildBands();buildFront();
