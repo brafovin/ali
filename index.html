@@ -63,7 +63,7 @@ button.big{font-size:calc(var(--u)*2.6);padding:calc(var(--u)*1) calc(var(--u)*4
 .ft{position:absolute;font-weight:800;text-shadow:0 0 4px #000,0 2px 0 #000;transform:translate(-50%,-50%);white-space:nowrap}
 .fm{position:absolute;transform:translate(-50%,-50%);font-weight:800;font-size:calc(var(--u)*1.2);color:#7dff8a;text-shadow:0 0 4px #000,0 0 4px #000;text-align:center;display:none}
 .fm:before{content:'';display:block;margin:0 auto .1em;width:calc(var(--u)*1.1);height:calc(var(--u)*1.1);background:#7dff8a;border:2px solid #0a3a12;border-radius:50%}
-#bag{position:absolute;bottom:calc(var(--u)*1.2);left:50%;transform:translateX(-50%);display:flex;gap:calc(var(--u)*.7)}
+#bag{pointer-events:auto;cursor:pointer;position:absolute;bottom:calc(var(--u)*1.2);left:50%;transform:translateX(-50%);display:flex;gap:calc(var(--u)*.7)}
 .slot{position:relative;width:calc(var(--u)*5.4);height:calc(var(--u)*5.4);background:linear-gradient(#2a2420cc,#120e0ccc);border:2px solid #6a5a40;border-radius:6px;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px #0008;transition:.15s}
 .slot.act{border-color:#ffe08a;box-shadow:0 0 14px #ffd36a99,0 2px 8px #0008;transform:translateY(-4px)}
 .slot.empty{opacity:.4}
@@ -76,6 +76,10 @@ button.big{font-size:calc(var(--u)*2.6);padding:calc(var(--u)*1) calc(var(--u)*4
 #touch{position:absolute;inset:auto 0 0 0;display:none;justify-content:space-between;padding:2%;z-index:4;pointer-events:none}
 #touch .g{display:flex;gap:calc(var(--u)*1);pointer-events:auto;align-items:flex-end;flex-wrap:wrap}
 #touch button{width:calc(var(--u)*6);height:calc(var(--u)*6);padding:0;font-size:calc(var(--u)*1.3);opacity:.7}
+#pbox{position:absolute;left:50%;top:60%;transform:translate(-50%,0);display:none;pointer-events:auto;text-align:center;background:rgba(10,12,20,.82);border:2px solid #c9a24a;border-radius:6px;padding:calc(var(--u)*1.2) calc(var(--u)*2);z-index:7}
+#pbox .sub{font-size:calc(var(--u)*1.3);margin-bottom:.5em}
+#pbox .row{margin-bottom:.7em}
+#pbox button{font-size:calc(var(--u)*1.4);padding:calc(var(--u)*.5) calc(var(--u)*1.4)}
 @media (pointer:coarse){#touch{display:flex}#bag{bottom:calc(var(--u)*8)}}
 </style>
 </head>
@@ -95,6 +99,7 @@ button.big{font-size:calc(var(--u)*2.6);padding:calc(var(--u)*1) calc(var(--u)*4
     <div id="hint"></div>
     <div id="eatbar"><i></i></div>
     <div id="bag"></div>
+    <div id="pbox"><div class="sub">Schwierigkeit (gilt sofort)</div><div class="row" id="pdiff"><button data-d="0">Leicht</button><button data-d="1">Normal</button><button data-d="2">Schwer</button></div><button id="presume" class="big" style="font-size:calc(var(--u)*1.8)">Weiterspielen</button></div>
   </div>
   <button id="mute" title="Ton (M)">Ton: an</button>
 
@@ -109,7 +114,7 @@ button.big{font-size:calc(var(--u)*2.6);padding:calc(var(--u)*1) calc(var(--u)*4
       <b>W</b><b>A</b><b>S</b><b>D</b> laufen &nbsp;·&nbsp; <b>Maus</b> (erst ins Bild klicken) oder <b>Q</b>/<b>E</b> drehen<br>
       <b>1</b> Schwert + Schild: <b>Linksklick</b> Hieb, <b>Rechtsklick</b> Schild &nbsp;·&nbsp; <b>2</b> Bogen: <b>Linksklick halten</b> spannen, loslassen schießen<br>
       Essen im Rucksack: <b>3</b> Apfel · <b>4</b> Brot · <b>5</b> Keule (oder <b>F</b> = bestes Essen) &nbsp;·&nbsp; <b>P</b> Pause<br>
-      Aufs Publikum achten: Es wirft Nachschub in die Arena – einsammeln füllt den Rucksack!
+      Du isst selbst: Dein Essen liegt im Rucksack (unten) – Taste drücken oder Slot anklicken. Es wird kein Essen geworfen, teile es dir gut ein!<br>Schwierigkeit jederzeit ändern: <b>T</b> drücken oder in der Pause (<b>P</b>).
     </div>
   </div>
 
@@ -584,7 +589,7 @@ const enemyModel=makeKnight(0xa8301f,0xd8a82c);enemyModel.visible=false;scene.ad
 
 function newFighter(i){
   return {i,isP:!i,x:0,z:i?15:-15,a:i?Math.PI:0,pitch:0,kx:0,kz:0,hp:100,ghost:100,atk:-1,hitDone:false,cd:0,stun:0,flash:0,heal:0,blocking:false,blockAmt:0,dead:false,fall:0,walk:0,moveAmt:0,
-    weapon:0,oldW:0,visW:0,swapT:0,draw:0,arrows:i?10:14,inv:{apple:2,bread:2,meat:1},eatT:0,eatType:null,eatPrev:0,
+    weapon:0,oldW:0,visW:0,swapT:0,draw:0,arrows:i?10:14,inv:{apple:3,bread:2,meat:2},eatT:0,eatType:null,eatPrev:0,
     spdMul:i?DIFF[diff].spd:1,dmgMul:i?DIFF[diff].dmg:1,ai:{blockT:0,reacted:false,range:2.3,rt:0,aggr:1,strafe:1,st:0,bowT:0,bowRest:0,swapRt:0}};
 }
 function startMatch(){enemyName=pick(NAMES);wins=[0,0];round=1;startRound()}
@@ -604,7 +609,14 @@ function startRound(){
   renderPips();showHint(round===1);
 }
 function renderPips(){for(const i of [0,1])$('p'+i).innerHTML=[0,1].map(k=>`<span class="pip${k<wins[i]?' w':''}"></span>`).join('')}
-let hintT=0;function showHint(on){$('hint').innerHTML='<b>1</b> Schwert · <b>2</b> Bogen · <b>3 4 5 / F</b> Essen aus dem Rucksack · Rechtsklick Schild';$('hint').style.opacity=on?1:0;hintT=on?5:0}
+function setDiff(d,announce){
+  diff=((d%3)+3)%3;
+  document.querySelectorAll('#diff button,#pdiff button').forEach(b=>b.classList.toggle('on',+b.dataset.d===diff));
+  if(E&&!E.dead){E.spdMul=DIFF[diff].spd;E.dmgMul=DIFF[diff].dmg}
+  const rd=$('rd');if(rd&&P)rd.innerHTML=`RUNDE ${round}<small>${DIFF[diff].name}</small>`;
+  if(announce&&P)floatText(new THREE.Vector3(P.x+Math.sin(P.a)*2,1.9,P.z+Math.cos(P.a)*2),'Schwierigkeit: '+DIFF[diff].name,'#ffe08a',1.8);
+}
+let hintT=0;function showHint(on){$('hint').innerHTML='<b>1</b> Schwert · <b>2</b> Bogen · <b>3 4 5 / F</b> Essen aus dem Rucksack · Rechtsklick Schild · <b>T</b> Schwierigkeit';$('hint').style.opacity=on?1:0;hintT=on?5:0}
 
 /* ---- bag HUD ---- */
 const ICON={
@@ -639,6 +651,7 @@ addEventListener('keydown',e=>{
     if(k==='1')pendSwap=0;else if(k==='2')pendSwap=1;
     else if(k==='3')pendEat='apple';else if(k==='4')pendEat='bread';else if(k==='5')pendEat='meat';
     else if(k==='f'&&P)pendEat=bestFood(P)||'apple';
+    else if(k==='t'&&(state==='fight'||state==='intro'))setDiff(diff+1,true);
     else if(k==='tab'){e.preventDefault();pendSwap=P?1-P.weapon:0}
   }
   keys[k]=true;initAudio();
@@ -668,10 +681,15 @@ $('tsw').addEventListener('pointerdown',e=>{e.preventDefault();initAudio();if(P)
 $('tf').addEventListener('pointerdown',e=>{e.preventDefault();initAudio();if(P)pendEat=bestFood(P)||'apple'});
 function toggleMute(){muted=!muted;$('mute').textContent='Ton: '+(muted?'aus':'an');if(crowdGain)crowdGain.gain.value=muted?0:.05}
 $('mute').onclick=e=>{toggleMute();e.target.blur()};
-document.querySelectorAll('#diff button').forEach(b=>b.onclick=()=>{diff=+b.dataset.d;document.querySelectorAll('#diff button').forEach(x=>x.classList.toggle('on',x===b))});
+document.querySelectorAll('#diff button,#pdiff button').forEach(b=>b.onclick=e=>{e.stopPropagation();setDiff(+b.dataset.d,false)});
+setDiff(1,false);
+$('presume').onclick=e=>{e.stopPropagation();paused=false};
+$('pbox').addEventListener('click',e=>e.stopPropagation());
 $('start').onclick=()=>{initAudio();startMatch()};
 $('again').onclick=()=>{initAudio();startMatch()};
-$('wrap').addEventListener('click',()=>{if(paused&&(state==='fight'||state==='intro'))paused=false});
+$('bag').addEventListener('click',e=>{e.stopPropagation();const sl=e.target.closest('.slot');if(!sl||!P||paused)return;const i=+sl.id.slice(1);if(i<2)pendSwap=i;else pendEat=['apple','bread','meat'][i-2]});
+$('bag').addEventListener('mousedown',e=>e.stopPropagation());
+
 
 function playerInput(dt){
   const f=(keys['w']||keys['arrowup']||touch.f?1:0)-(keys['s']||keys['arrowdown']?1:0);
@@ -980,8 +998,6 @@ function update(dt){
   stepArrows(dt);
 
   if(state==='fight'){
-    foodT-=dt;
-    if(foodT<=0&&foods.length<2){spawnFood();foodT=rnd(9,14)}
     for(const f of [P,E]){
       if(f.dead)continue;
       for(const fd of foods){
@@ -1155,12 +1171,12 @@ function frame(now){
   updateCrowd(T);
   renderer.render(scene,camera);
   const pm=$('msg');
-  if(paused&&!pm.dataset.p){pm.dataset.p='1';pm.innerHTML='PAUSE<small>Klick oder P zum Weiterspielen</small>';pm.style.transition='none';pm.style.opacity=1}
-  else if(!paused&&pm.dataset.p){delete pm.dataset.p;pm.style.opacity=0}
+  if(paused&&!pm.dataset.p){pm.dataset.p='1';$('pbox').style.display='block';if(document.exitPointerLock)document.exitPointerLock();pm.innerHTML='PAUSE<small>P zum Weiterspielen</small>';pm.style.transition='none';pm.style.opacity=1}
+  else if(!paused&&pm.dataset.p){delete pm.dataset.p;$('pbox').style.display='none';pm.style.opacity=0}
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__game={get parts(){return parts},get state(){return state},get P(){return P},get E(){return E},get foods(){return foods},get arrows(){return arrows},startMatch,spawnFood,keys};
+window.__game={get diff(){return diff},get parts(){return parts},get state(){return state},get P(){return P},get E(){return E},get foods(){return foods},get arrows(){return arrows},startMatch,spawnFood,keys};
 })();
 </script>
 </body>
