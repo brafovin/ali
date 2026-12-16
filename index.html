@@ -432,7 +432,7 @@ function pxTex(w,h,fn,post){
   const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){g.fillStyle=fn(x,y);g.fillRect(x,y,1,1)}
   if(post)post(g,w,h);
-  const t=new THREE.CanvasTexture(c);t.magFilter=THREE.NearestFilter;t.minFilter=THREE.NearestFilter;t.generateMipmaps=false;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.encoding=THREE.sRGBEncoding;return t;
+  const t=new THREE.CanvasTexture(c);t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=maxAniso;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.encoding=THREE.sRGBEncoding;return t;
 }
 function boxG(w,h,d,dens,ts=16){
   const g=new THREE.BoxGeometry(w,h,d);
@@ -440,7 +440,7 @@ function boxG(w,h,d,dens,ts=16){
     for(let f=0;f<6;f++)for(let v=0;v<4;v++){const i=f*4+v;uv.setXY(i,uv.getX(i)*dims[f][0]*dens/ts,uv.getY(i)*dims[f][1]*dens/ts)}}
   return g;
 }
-const TM=(tex,o={})=>S(0xffffff,Object.assign({map:tex},o));
+const TM=(tex,o={})=>S(0xffffff,Object.assign({map:tex,bumpMap:tex,bumpScale:o.metalness>.3?.12:.25},o));
 const noiseW=pxTex(8,8,()=>jit(236,236,236,40));
 const faceWhite=pxTex(8,8,(x,y)=>jit(244,244,244,14),(g)=>{
   g.fillStyle='#2a1c14';g.fillRect(1,3,2,1);g.fillRect(5,3,2,1);g.fillRect(1,2,2,1);g.fillRect(5,2,2,1);
@@ -506,7 +506,7 @@ const MAT={
   skin:()=>TM(TX.skin,{roughness:.7}),
   wood:()=>TM(TX.wood,{roughness:.7})
 };
-const DENS=36;
+const DENS=40;
 function makeSword(len=1.0){
   const g=new THREE.Group(),gold=MAT.gold();
   const grip=bxm(.07,.3,.07,MAT.leather(),DENS);grip.position.y=.05;g.add(grip);
@@ -598,9 +598,12 @@ function makeKnight(col,plumeCol){
   const clothM=reg(TM(cloth(col),{roughness:.85})),tabM=reg(TM(tabardTex(col),{roughness:.85}));
   const add=(p,w,h,d,m,x,y,z,dens=DENS)=>{const o=bxm(w,h,d,m,dens);o.position.set(x,y,z);p.add(o);return o};
   const legL=new THREE.Group(),legR=new THREE.Group();legL.position.set(-.17,.95,0);legR.position.set(.17,.95,0);
-  [legL,legR].forEach(l=>{
-    add(l,.3,.5,.3,pant,0,-.25,0);add(l,.32,.42,.32,steelD,0,-.7,0);add(l,.34,.1,.34,steel,0,-.47,.0);
-    add(l,.34,.14,.46,leather,0,-.88,.06);root.add(l);
+  // no legs: a long cloth robe with armoured hem hangs to the ground
+  [[legL,-1],[legR,1]].forEach(([l,sd])=>{
+    l.position.x=sd*.23;
+    add(l,.46,.92,.6,clothM,0,-.46,0);
+    add(l,.48,.1,.62,steelD,0,-.88,0);add(l,.5,.05,.64,gold,0,-.94,0);
+    root.add(l);
   });
   const body=new THREE.Group();body.position.y=.95;root.add(body);
   add(body,.86,.84,.46,steel,0,.42,0);
@@ -1267,7 +1270,7 @@ function animKnight(e,t){
   enemyModel.position.set(e.x,e.y,e.z);
   enemyModel.rotation.set(e.dead?-e.fall*1.5:0,e.a,0,'YXZ');
   const mv=e.moveAmt,sw=Math.sin(e.walk)*.75*mv;
-  u.legL.rotation.x=sw;u.legR.rotation.x=-sw;
+  u.legL.rotation.x=sw*.3;u.legR.rotation.x=-sw*.3;
   u.body.position.y=.95+Math.abs(Math.sin(e.walk))*.04*mv;
   u.cape.rotation.x=.1+mv*.35+Math.sin(t*3)*.04;
   const eat=e.eatT>0,so=swapOffset(e);
