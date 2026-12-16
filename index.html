@@ -56,6 +56,7 @@ button.big{font-size:calc(var(--u)*2.6);padding:calc(var(--u)*1) calc(var(--u)*4
 #msg small{display:block;font-size:calc(var(--u)*1.9);color:#fff;text-shadow:0 2px 3px #000;margin-top:.3em;font-weight:600}
 #hint{position:absolute;bottom:11%;left:0;right:0;text-align:center;font-size:calc(var(--u)*1.3);color:#fff;text-shadow:0 0 4px #000,0 0 4px #000;opacity:0;transition:opacity .5s}
 #flash{position:absolute;inset:0;background:radial-gradient(ellipse at center,rgba(200,0,0,0) 30%,rgba(210,0,0,.85) 100%);opacity:0}
+#fade{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none}
 #gflash{position:absolute;inset:0;background:radial-gradient(ellipse at center,rgba(60,255,110,0) 40%,rgba(60,255,110,.5) 100%);opacity:0}
 #vig{position:absolute;inset:0;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 55%,rgba(0,0,0,.38) 100%)}
 #eb{position:absolute;width:calc(var(--u)*7);height:calc(var(--u)*.8);margin-left:calc(var(--u)*-3.5);background:#000a;border:2px solid #000;border-radius:3px;display:none}
@@ -123,7 +124,7 @@ button.big{font-size:calc(var(--u)*2.6);padding:calc(var(--u)*1) calc(var(--u)*4
     <div id="eb"><i></i></div>
     <div id="fmw"></div>
     <div id="ftw"></div>
-    <div id="gflash"></div><div id="flash"></div>
+    <div id="gflash"></div><div id="flash"></div><div id="fade"></div>
     <div id="msg"></div>
     <div id="hint"></div>
     <div id="eatbar"><i></i></div>
@@ -293,13 +294,13 @@ function setQuality(q){
 }
 
 const SUN_DIR=new THREE.Vector3(.46,.74,.3).normalize();
-scene.add(new THREE.HemisphereLight(0xcfe4ff,0x9a8458,.55));
+const hemi=new THREE.HemisphereLight(0xcfe4ff,0x9a8458,.55);scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xfff0d4,1.9);
 sun.position.copy(SUN_DIR).multiplyScalar(70);sun.castShadow=true;
 sun.shadow.mapSize.set(4096,4096);
 Object.assign(sun.shadow.camera,{left:-30,right:30,top:30,bottom:-30,near:1,far:170});
 sun.shadow.bias=-.0004;sun.shadow.normalBias=.03;
-scene.add(sun);
+scene.add(sun);scene.add(sun.target);
 if(window.matchMedia&&matchMedia('(pointer:coarse)').matches)qual=0;
 setQuality(qual);
 
@@ -761,6 +762,66 @@ const FD={apple:{heal:14,name:'Apfel',key:'4'},bread:{heal:22,name:'Brot',key:'5
 let diff=1,state='menu',stateT=0,round=1,wins=[0,0],winner=-1,hitstop=0,shake=0,koSlow=0,paused=false,T=0,hornPlayed=false,locked=false,msgStage=0;
 let enemyName='Brutus',P=null,E=null,F=[],foods=[],foodT=8,parts=[],texts=[],arrows=[],stuck=[];
 const R_MOVE=22.4;
+/* ================= SECOND WORLD: lava cave, reached through the hole (FFA) ================= */
+const WC=[{x:0,z:0},{x:0,z:1500}],R_CAVE=19.5;
+let curWorld=0,holeOn=false,fadeV=0,holeT=14;
+const PILLARS=[];
+const caveGrp=new THREE.Group();caveGrp.position.set(WC[1].x,0,WC[1].z);caveGrp.visible=false;scene.add(caveGrp);
+const lavaTex=rep(makeMap(256,256,n=>{const v=Math.pow(n,1.3);return [255*(.55+.45*v),60+150*v,14+30*v]}),9,9);
+const lava=new THREE.Mesh(new THREE.PlaneGeometry(260,260),new THREE.MeshBasicMaterial({map:lavaTex}));
+lava.rotation.x=-Math.PI/2;lava.position.y=-2.4;caveGrp.add(lava);
+const rockM=S(0x8a6a5a,Object.assign(withBump(rep(stoneTex,10,6),1.6),{roughness:1}));
+const dome=new THREE.Mesh(new THREE.SphereGeometry(48,32,18),S(0x6a4a3c,Object.assign(withBump(rep(stoneTex,10,5),1.6),{roughness:1,side:THREE.BackSide})));caveGrp.add(dome);
+{const g=new THREE.ConeGeometry(1,1,7);
+ for(let i=0;i<34;i++){const r=rnd(6,40),y=Math.sqrt(48*48-r*r),h=rnd(3,9),w=rnd(.6,1.7),a=rnd(0,TAU);
+  const m=new THREE.Mesh(g,rockM);m.scale.set(w,h,w);m.rotation.x=Math.PI;m.position.set(Math.cos(a)*r,y-h*.5,Math.sin(a)*r);caveGrp.add(m)}}
+const plat=new THREE.Mesh(new THREE.CylinderGeometry(R_CAVE,R_CAVE+.8,1.4,56),S(0x4a413c,Object.assign(withBump(rep(stoneTex,8,8),1.4),{roughness:.95})));
+plat.position.y=-.7;plat.receiveShadow=true;caveGrp.add(plat);
+const rim=new THREE.Mesh(new THREE.TorusGeometry(R_CAVE,.24,8,72),new THREE.MeshBasicMaterial({color:0xff6a1a,fog:false}));
+rim.rotation.x=Math.PI/2;rim.position.y=.02;caveGrp.add(rim);
+{const crM=new THREE.MeshBasicMaterial({color:0xffa24a}),pgeo=new THREE.CylinderGeometry(1.05,1.4,9.5,10);
+ for(let i=0;i<5;i++){const a=i*TAU/5+.35,r=11.5,x=Math.cos(a)*r,z=Math.sin(a)*r;
+  const p=new THREE.Mesh(pgeo,rockM);p.position.set(x,4.75,z);p.castShadow=true;p.receiveShadow=true;caveGrp.add(p);
+  const c=new THREE.Mesh(new THREE.OctahedronGeometry(.75),new THREE.MeshBasicMaterial({color:i%2?0x66e0ff:0xffa24a}));c.scale.y=1.7;c.position.set(x,10.6,z);c.userData.cr=1;caveGrp.add(c);
+  PILLARS.push({x:WC[1].x+x,z:WC[1].z+z})}
+ for(let i=0;i<14;i++){const a=rnd(0,TAU),r=rnd(R_CAVE-2.5,R_CAVE-.6),c=new THREE.Mesh(new THREE.OctahedronGeometry(rnd(.25,.5)),crM);
+  c.scale.y=rnd(1.5,2.6);c.position.set(Math.cos(a)*r,.35,Math.sin(a)*r);caveGrp.add(c)}}
+function spiralTex(c1,c2){const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');
+  const gr=g.createRadialGradient(128,128,0,128,128,128);gr.addColorStop(0,'rgba(0,0,0,1)');gr.addColorStop(.5,c1);gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.fillRect(0,0,256,256);
+  g.lineWidth=8;g.lineCap='round';g.strokeStyle=c2;
+  for(let k=0;k<4;k++){g.beginPath();for(let t=0;t<=1.001;t+=.02){const a=k*TAU/4+t*5,r=10+t*112,x=128+Math.cos(a)*r,y=128+Math.sin(a)*r;t===0?g.moveTo(x,y):g.lineTo(x,y)}g.stroke()}
+  const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;return t}
+const spinMat=(tex)=>new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,fog:false});
+// portal back (cave centre)
+const portal=new THREE.Group();
+const portalSpin=new THREE.Mesh(new THREE.CircleGeometry(1.7,40),spinMat(spiralTex('rgba(40,120,200,.8)','rgba(150,235,255,.95)')));portalSpin.rotation.x=-Math.PI/2;portalSpin.position.y=.06;portal.add(portalSpin);
+const portalRing=new THREE.Mesh(new THREE.TorusGeometry(1.75,.16,8,40),new THREE.MeshBasicMaterial({color:0x7fe6ff,fog:false}));portalRing.rotation.x=Math.PI/2;portalRing.position.y=.1;portal.add(portalRing);
+const portalBeam=new THREE.Mesh(new THREE.CylinderGeometry(1.3,1.5,14,24,1,true),new THREE.MeshBasicMaterial({color:0x60d0ff,transparent:true,opacity:.14,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,fog:false}));portalBeam.position.y=7;portal.add(portalBeam);
+caveGrp.add(portal);
+// the hole in the arena (world 0)
+const holeGrp=new THREE.Group();holeGrp.visible=false;scene.add(holeGrp);
+const holeDark=new THREE.Mesh(new THREE.CircleGeometry(1.75,40),new THREE.MeshBasicMaterial({color:0x05020a}));holeDark.rotation.x=-Math.PI/2;holeDark.position.y=.045;holeGrp.add(holeDark);
+const holeSpin=new THREE.Mesh(new THREE.CircleGeometry(1.7,40),spinMat(spiralTex('rgba(150,60,230,.85)','rgba(235,170,255,.95)')));holeSpin.rotation.x=-Math.PI/2;holeSpin.position.y=.06;holeGrp.add(holeSpin);
+const holeRing=new THREE.Mesh(new THREE.TorusGeometry(1.9,.3,10,40),S(0x6a625a,Object.assign(withBump(rep(stoneTex,3,1),1.2),{roughness:.9})));holeRing.rotation.x=Math.PI/2;holeRing.position.y=.12;holeRing.castShadow=true;holeGrp.add(holeRing);
+const holeBeam=new THREE.Mesh(new THREE.CylinderGeometry(1.4,1.6,16,24,1,true),new THREE.MeshBasicMaterial({color:0xb070ff,transparent:true,opacity:.13,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,fog:false}));holeBeam.position.y=8;holeGrp.add(holeBeam);
+function applyWorld(w){
+  if(w===curWorld)return;curWorld=w;
+  const c=WC[w];caveGrp.visible=w===1;
+  if(w===1){scene.fog.color.set(0x2a1109);scene.fog.near=16;scene.fog.far=95;hemi.color.set(0xff9a6a);hemi.groundColor.set(0x40180c);hemi.intensity=1.0;sun.color.set(0xff8a4a);sun.intensity=.75;sky.visible=false}
+  else{scene.fog.color.set(0xc4dcf0);scene.fog.near=90;scene.fog.far=380;hemi.color.set(0xcfe4ff);hemi.groundColor.set(0x9a8458);hemi.intensity=.55;sun.color.set(0xfff0d4);sun.intensity=1.9;sky.visible=true}
+  sun.position.set(c.x+SUN_DIR.x*70,SUN_DIR.y*70,c.z+SUN_DIR.z*70);sun.target.position.set(c.x,0,c.z);sun.target.updateMatrixWorld();
+}
+function setHole(on){holeOn=on;holeGrp.visible=on;if(!on)applyWorld(0)}
+function warp(f,w){
+  const c=WC[w];
+  burst(new THREE.Vector3(f.x,1,f.z),16,w?0xb070ff:0x7fe6ff,4,.7,true);
+  Object.assign(f,{world:w,hole:false,vy:0,peak:0,smash:false,kx:0,kz:0,atk:-1,draw:0,eatT:0,eatType:null,holeCd:2.2,stun:0});
+  if(w===1){const ang=rnd(0,TAU),r=rnd(5,10);f.x=c.x+Math.cos(ang)*r;f.z=c.z+Math.sin(ang)*r;f.y=9;f.peak=9;f.prot=1.6;f.a=Math.atan2(-(f.x-c.x),-(f.z-c.z))}
+  else{const ang=rnd(0,TAU);f.x=c.x+Math.cos(ang)*3.7;f.z=c.z+Math.sin(ang)*3.7;f.y=.03;f.vy=15;f.prot=1.2;f.a=Math.atan2(-(f.x-c.x),-(f.z-c.z))+Math.PI}
+  burst(new THREE.Vector3(f.x,w?9:1,f.z),16,w?0xb070ff:0x7fe6ff,4,.7,true);
+  if(f.isP){fadeV=1;applyWorld(w);SND.pad();showMsg(w?'DIE LAVA-HÖHLE':'ZURÜCK IN DER ARENA',w?'Kämpfe hier weiter · Das blaue Portal in der Mitte bringt dich zurück':'',2.4)}
+}
+
 const G=24,JUMP_V=9.2,WIND_V=21,PAD_V=19.5,SMASH_MIN=2.2;
 let fovKick=0,lastRush=0;
 const smashDmg=fall=>Math.min(62,14+5.5*Math.max(0,fall-1.5));
@@ -770,7 +831,7 @@ const MODES={
   '1v1':{name:'Duell 1v1',desc:'Du gegen einen Ritter · Best of 3, beide im Käfig',t0:1,t1:1,cages:true,reward:100},
   '2v2':{name:'Team 2v2',desc:'Du + 1 Verbündeter gegen 2 Ritter · erstes Team mit 10 Kills gewinnt',t0:2,t1:2,target:10,cages:true,reward:75,win:300},
   '3v3':{name:'Team 3v3',desc:'Du + 2 Verbündete gegen 3 Ritter · erstes Team mit 15 Kills gewinnt',t0:3,t1:3,target:15,cages:true,reward:75,win:400},
-  'ffa':{name:'Alle gegen alle',desc:'20 Kämpfer, jeder gegen jeden · 10 Kills oder die meisten nach 5 Minuten',n:20,target:10,time:300,reward:60,win:500}
+  'ffa':{name:'Alle gegen alle',desc:'20 Kämpfer, jeder gegen jeden · 10 Kills · Springe ins Loch in der Mitte: unten wartet eine Lava-Höhle mit weiteren Kämpfern',n:20,target:10,time:300,reward:60,win:500}
 };
 const BOTN=['Brutus','Maximus','Spartakus','Kratos','Gladius','Commodus','Aurelius','Titus','Marcus','Nero','Cassius','Flavius','Lucius','Octavian','Valerius','Cato','Draco','Hektor','Ajax','Leonidas','Brennus','Crixus','Varro','Rufus'];
 const PAL=[0xa8301f,0x2f6fb0,0x3a8f5e,0xc09a30,0x74489e,0xb8662e,0x2f8f9c,0x9c3a6c,0x555566,0x8a2f2f,0x3a5ea6,0x6a8f2f,0xc87a3a,0x4a4a9a,0x9a6a2f,0x2f9a7a,0xa0508a,0x5a6a7a,0x8a7a2f,0x7a3a2f];
@@ -785,7 +846,7 @@ function newFighter(o){
   const inv=isP?{apple:3+bonus.apple,bread:2+bonus.bread,meat:2+bonus.meat,wind:4+bonus.wind}:{apple:2,bread:2,meat:1,wind:0};
   return {i:isP?0:1,isP,team:o.team,name:o.name||'',kills:0,deaths:0,respT:0,prot:0,model:null,tgt:NOBODY,
     x:o.x,z:o.z,a:o.a,pitch:0,kx:0,kz:0,hp:100,ghost:100,atk:-1,hitDone:false,cd:0,stun:0,flash:0,heal:0,blocking:false,blockAmt:0,dead:false,fall:0,walk:0,moveAmt:0,
-    y:0,vy:0,peak:0,smash:false,smashHit:false,landDip:0,windCd:0,padCd:0,atkDur:.44,hw0:.16,hw1:.32,
+    y:0,vy:0,peak:0,smash:false,smashHit:false,landDip:0,windCd:0,padCd:0,world:0,hole:false,holeCd:0,atkDur:.44,hw0:.16,hw1:.32,
     weapon:0,oldW:0,visW:0,swapT:0,draw:0,arrows:isP?14+bonus.arrows:10,inv,eatT:0,eatType:null,eatPrev:0,
     spdMul:isP?1:DIFF[diff].spd,dmgMul:isP?1:DIFF[diff].dmg,ai:{blockT:0,reacted:false,range:2.3,rt:0,aggr:1,strafe:1,st:0,bowT:0,bowRest:0,swapRt:0}};
 }
@@ -800,22 +861,22 @@ function buildRoster(){
   const names=BOTN.slice().sort(()=>Math.random()-.5);
   spec.forEach((sp,i)=>{
     let x,z,a;
-    if(mode==='ffa'){const ang=-Math.PI/2+i/M.n*TAU;x=Math.cos(ang)*17;z=Math.sin(ang)*17;a=Math.atan2(-x,-z)}
+    if(mode==='ffa'){if(i>=15){const k=i-15,an=k/5*TAU+.4,cx=WC[1].x,cz=WC[1].z;x=cx+Math.cos(an)*9;z=cz+Math.sin(an)*9;a=Math.atan2(-(x-cx),-(z-cz))}else{const ang=-Math.PI/2+i/15*TAU;x=Math.cos(ang)*17;z=Math.sin(ang)*17;a=Math.atan2(-x,-z)}}
     else{const cnt=sp.team?M.t1:M.t0,k=sp.team?i-M.t0:i;x=(k-(cnt-1)/2)*4.6;z=sp.team?15:-15;a=sp.team?Math.PI:0}
-    const f=newFighter({isP:i===0,team:sp.team,x,z,a,name:i===0?'DU':names[i%names.length]});
+    const f=newFighter({isP:i===0,team:sp.team,x,z,a,name:i===0?'DU':names[i%names.length]});if(mode==='ffa'&&i>=15)f.world=1;
     if(!f.isP){
       const col=mode==='ffa'?PAL[(i+2)%PAL.length]:(sp.team===0?0x2f5fb0:0xa8301f);
       f.model=makeKnight(col,sp.team===0&&mode!=='ffa'?0xe8e0c8:0xd8a82c,lite);scene.add(f.model);
     }
     F.push(f);
   });
-  P=F[0];E=mode==='1v1'?F[1]:NOBODY;enemyName=E.name||enemyName;
+  P=F[0];E=mode==='1v1'?F[1]:NOBODY;setHole(mode==='ffa');holeT=14;fadeV=0;enemyName=E.name||enemyName;
 }
-function nearestEnemy(f){let b=NOBODY,bd=1e9;for(const t of F){if(t===f||t.dead||t.team===f.team)continue;const d=(t.x-f.x)*(t.x-f.x)+(t.z-f.z)*(t.z-f.z);if(d<bd){bd=d;b=t}}return b}
+function nearestEnemy(f){let b=NOBODY,bd=1e9;for(const t of F){if(t===f||t.dead||t.team===f.team||t.world!==f.world||t.hole)continue;const d=(t.x-f.x)*(t.x-f.x)+(t.z-f.z)*(t.z-f.z);if(d<bd){bd=d;b=t}}return b}
 function respawn(f){
-  let best={x:0,z:0},bd=-1;
-  for(let k=0;k<8;k++){const ang=rnd(0,TAU),r=rnd(9,18),x=Math.cos(ang)*r,z=Math.sin(ang)*r;let md=99;for(const t of F)if(t!==f&&!t.dead&&t.team!==f.team)md=Math.min(md,Math.hypot(t.x-x,t.z-z));if(md>bd){bd=md;best={x,z}}}
-  Object.assign(f,{x:best.x,z:best.z,a:Math.atan2(-best.x,-best.z),hp:100,ghost:100,dead:false,fall:0,atk:-1,stun:0,y:0,vy:0,peak:0,smash:false,eatT:0,eatType:null,blocking:false,blockAmt:0,draw:0,cd:0,swapT:0,weapon:0,visW:0,oldW:0,flash:0,kx:0,kz:0,prot:2,respT:0,pitch:0});
+  const w=f.isP?0:f.world,c=WC[w];let best={x:c.x,z:c.z},bd=-1;
+  for(let k=0;k<8;k++){const ang=rnd(0,TAU),r=w?rnd(4,14):rnd(9,18),x=c.x+Math.cos(ang)*r,z=c.z+Math.sin(ang)*r;let md=99;for(const t of F)if(t!==f&&!t.dead&&t.team!==f.team)md=Math.min(md,Math.hypot(t.x-x,t.z-z));if(md>bd){bd=md;best={x,z}}}
+  Object.assign(f,{x:best.x,z:best.z,a:Math.atan2(-(best.x-c.x),-(best.z-c.z)),world:w,hole:false,holeCd:1,hp:100,ghost:100,dead:false,fall:0,atk:-1,stun:0,y:0,vy:0,peak:0,smash:false,eatT:0,eatType:null,blocking:false,blockAmt:0,draw:0,cd:0,swapT:0,weapon:0,visW:0,oldW:0,flash:0,kx:0,kz:0,prot:2,respT:0,pitch:0});
   f.inv.apple=Math.max(f.inv.apple,2);f.inv.bread=Math.max(f.inv.bread,1);f.arrows=Math.max(f.arrows,8);if(f.isP)f.inv.wind=Math.max(f.inv.wind,2);
   burst(new THREE.Vector3(f.x,1,f.z),18,0xbfe8ff,4,.8,true);
   if(f.isP)showMsg('Zurück im Kampf!','',1);
@@ -864,7 +925,7 @@ function setDiff(d,announce){
   const rd=$('rd');if(rd&&P)rd.innerHTML=rdText();
   if(announce&&P)floatText(new THREE.Vector3(P.x+Math.sin(P.a)*2,1.9,P.z+Math.cos(P.a)*2),'Schwierigkeit: '+DIFF[diff].name,'#ffe08a',1.8);
 }
-let hintT=0;function showHint(on){$('hint').innerHTML='<b>Leertaste</b> springen · <b>1</b> Schwert · <b>2</b> Bogen · <b>3</b> Mace · <b>4 5 6 / F</b> Essen · <b>7 / R</b> Windladung · Rechtsklick Schild · <b>T</b> Schwierigkeit · <b>G</b> Grafik';$('hint').style.opacity=on?1:0;hintT=on?5:0}
+let hintT=0;function showHint(on){$('hint').innerHTML='<b>Leertaste</b> springen · <b>1</b> Schwert · <b>2</b> Bogen · <b>3</b> Mace · <b>4 5 6 / F</b> Essen · <b>7 / R</b> Windladung · Rechtsklick Schild · <b>T</b> Schwierigkeit · <b>G</b> Grafik'+(mode==='ffa'?' · <b>Loch in der Mitte</b>: hineinspringen → Lava-Höhle':'');$('hint').style.opacity=on?1:0;hintT=on?5:0}
 
 /* ---- bag HUD ---- */
 const ICON={
@@ -1051,17 +1112,21 @@ function finishEat(f){
   if(f.isP)flashGreen();
 }
 function stepF(f,o,inp,dt){
-  if(f.dead){if(f.y>0){f.vy-=G*dt;f.y=Math.max(0,f.y+f.vy*dt);if(f.y===0)f.vy=0}
+  if(f.dead){f.hole=false;if(f.y>0){f.vy-=G*dt;f.y=Math.max(0,f.y+f.vy*dt);if(f.y===0)f.vy=0}
     f.fall=Math.min(1,f.fall+dt*2.2);f.kx*=Math.exp(-5*dt);f.kz*=Math.exp(-5*dt);f.x+=f.kx*dt;f.z+=f.kz*dt;f.draw=0;return}
   f.cd=Math.max(0,f.cd-dt);f.stun=Math.max(0,f.stun-dt);f.flash=Math.max(0,f.flash-dt);f.heal=Math.max(0,f.heal-dt);
   f.ghost=f.ghost>f.hp?Math.max(f.hp,f.ghost-dt*26):f.hp;
-  const canAct=f.stun<=0&&state==='fight';
+  const canAct0=f.stun<=0&&state==='fight',canAct=canAct0&&!f.hole;
   f.windCd=Math.max(0,f.windCd-dt);f.padCd=Math.max(0,f.padCd-dt);f.landDip*=Math.exp(-7*dt);
   // jump / wind charge / jump pads
   if(canAct&&inp.jump&&f.y<=.02&&f.vy<=0&&f.eatT<=0&&f.stun<=0){f.vy=JUMP_V;f.y=.03;f.peak=0;SND.jump();if(f.isP)dust(f.x,f.z,3)}
   if(canAct&&inp.wind&&f.eatT<=0){if(f.inv.wind>0&&f.windCd<=0)useWind(f,o);else if(f.isP&&f.windCd<=0)SND.nowind()}
   if(canAct&&f.padCd<=0&&f.y<.3){for(const pd of PADS)if(Math.hypot(pd.x-f.x,pd.z-f.z)<1.2){
     f.vy=PAD_V;f.y=.03;f.peak=0;f.padCd=1.2;pd.glow=1;SND.pad();ring(pd.x,.25,pd.z,0x8fe3ff,3.2);burst(new THREE.Vector3(pd.x,.4,pd.z),16,0x9fe8ff,4,.8,true);if(f.isP)fovKick=Math.max(fovKick,.8);break}}
+  // hole in the arena -> cave world, portal back
+  if(f.holeCd>0)f.holeCd-=dt;
+  if(holeOn&&canAct0&&f.world===0&&!f.hole&&f.y<=.1&&f.vy<=0&&Math.hypot(f.x,f.z)<1.5){f.hole=true;f.vy=-3;f.kx=f.kz=0;f.peak=0;f.atk=-1;f.draw=0;if(f.isP){SND.rush();fovKick=Math.max(fovKick,.6)}}
+  if(f.isP&&canAct0&&f.world===1&&f.holeCd<=0&&f.y<.4&&Math.hypot(f.x-WC[1].x,f.z-WC[1].z)<1.5)warp(f,0);
   // weapon swap
   if(f.swapT>0)f.swapT-=dt;
   if(canAct&&inp.swap!==null&&inp.swap!==undefined&&f.swapT<=0&&inp.swap!==f.weapon&&f.atk<0&&f.eatT<=0){f.oldW=f.weapon;f.weapon=inp.swap;f.swapT=.4;f.draw=0;SND.swapw()}
@@ -1083,15 +1148,17 @@ function stepF(f,o,inp,dt){
   const eating=f.eatT>0;
   f.blocking=!!(canAct&&inp.block&&f.atk<0&&f.weapon!==1&&f.swapT<=0&&!eating&&!f.smash);
   f.blockAmt=lerp(f.blockAmt,f.blocking?1:0,Math.min(1,dt*14));
-  const base=f.isP?5.6:5.0*f.spdMul;
+  const base=f.isP?8.4:6.2*f.spdMul;
   const sp=base*(f.atk>=0?.35:1)*(f.blocking?.5:1)*(eating?.5:1)*(f.draw>0?.55:1)*(f.weapon===2?.92:1)*(f.y>.05?.85:1);
   let mx=0,mz=0;
   if(canAct){mx=inp.mx||0;mz=inp.mz||0;const l=Math.hypot(mx,mz);if(l>1){mx/=l;mz/=l}}
+  if(f.hole){f.kx=f.kz=0;const pl=1-Math.min(1,dt*3);f.x*=pl;f.z*=pl}
   f.x+=(mx*sp+f.kx)*dt;f.z+=(mz*sp+f.kz)*dt;f.kx*=Math.exp(-8*dt);f.kz*=Math.exp(-8*dt);
   const mv=Math.hypot(mx,mz);f.moveAmt=lerp(f.moveAmt,mv,Math.min(1,dt*10));
   const w0=f.walk;f.walk+=mv*sp*dt*2.0;
   if(mv>.1&&Math.floor(f.walk/Math.PI)!==Math.floor(w0/Math.PI)){if(f.isP)SND.step();dust(f.x,f.z,2)}
-  const rr=Math.hypot(f.x,f.z);if(rr>R_MOVE){f.x*=R_MOVE/rr;f.z*=R_MOVE/rr}
+  if(!f.hole){const c=WC[f.world],dx=f.x-c.x,dz=f.z-c.z,rr=Math.hypot(dx,dz),lim=f.world?R_CAVE-.6:R_MOVE;if(rr>lim){f.x=c.x+dx*lim/rr;f.z=c.z+dz*lim/rr}
+    if(f.world===1&&f.y<1.2)for(const pl of PILLARS){const px=f.x-pl.x,pz=f.z-pl.z,pd=Math.hypot(px,pz);if(pd<1.5&&pd>.001){f.x=pl.x+px/pd*1.5;f.z=pl.z+pz/pd*1.5}}}
   // melee: sword / mace
   if(canAct&&f.weapon!==1&&f.swapT<=0&&!eating&&inp.atk&&f.atk<0&&f.cd<=0&&!f.blocking&&!f.smash){
     const mace=f.weapon===2;
@@ -1100,14 +1167,15 @@ function stepF(f,o,inp,dt){
   }
   if(f.atk>=0){f.atk+=dt;if(!f.hitDone&&f.atk>=f.hw0&&f.atk<=f.hw1)tryHit(f,o);if(f.atk>=f.atkDur)f.atk=-1}
   // gravity + landing + smash contact
-  if(f.y>0||f.vy>0){
+  if(f.y>0||f.vy>0||f.hole){
     f.vy-=G*dt;f.y+=f.vy*dt;if(f.y>f.peak)f.peak=f.y;
     if(f.smash&&f.vy<0){
       const t=F.find(t=>t!==f&&t.team!==f.team&&!t.dead&&Math.hypot(t.x-f.x,t.z-f.z)<1.5&&f.y<t.y+2.1&&f.y>t.y+.5);
       if(t){const fall=f.peak-f.y;f.smash=false;f.vy=6;f.cd=.7;smashFX(f,f.x,f.y,f.z,false);
         const dmg=smashHit(f,t,fall,true);if(dmg&&f.isP)showMsg('SMASH!','-'+Math.round(dmg),.9)}
     }
-    if(f.y<=0){const fall=f.peak;f.y=0;f.vy=0;f.peak=0;landed(f,o,fall)}
+    if(f.y<=0&&!f.hole){const fall=f.peak;f.y=0;f.vy=0;f.peak=0;landed(f,o,fall)}
+    if(f.hole&&f.y<-7)warp(f,1);
   }
   // bow
   if(f.weapon===1&&f.swapT<=0){
@@ -1241,7 +1309,7 @@ function stepArrows(dt){
         }
       }
       if(a.dead)break;
-      if(a.pos.y<=.05||Math.hypot(a.pos.x,a.pos.z)>R_ARENA+.9){ // stick
+      if(a.pos.y<=.05||(a.pos.z>700?Math.hypot(a.pos.x,a.pos.z-WC[1].z)>R_CAVE+1.5:Math.hypot(a.pos.x,a.pos.z)>R_ARENA+.9)){ // stick
         a.dead=true;a.pos.y=Math.max(a.pos.y,.05);a.mesh.position.copy(a.pos);
         a.mesh.lookAt(a.pos.x+a.vel.x,a.pos.y+a.vel.y,a.pos.z+a.vel.z);
         stuck.push(a.mesh);if(stuck.length>30)scene.remove(stuck.shift());
@@ -1342,6 +1410,19 @@ function update(dt){
   stepF(P,P.tgt,mvP,dt);
   if(P.vy<-14&&T-lastRush>.3){lastRush=T;SND.rush()}
   fovKick=Math.max(0,fovKick-dt*2.2);
+  if(holeOn){
+    fadeV=P.hole?clamp((-P.y-.6)/2.4,0,1):Math.max(0,fadeV-dt*1.6);
+    holeSpin.rotation.z-=dt*1.4;holeBeam.material.opacity=.1+.05*Math.sin(T*3);
+    portalSpin.rotation.z+=dt*1.6;portalBeam.material.opacity=.11+.05*Math.sin(T*3+1);
+    for(const c of caveGrp.children)if(c.userData.cr){c.rotation.y+=dt*1.2;c.position.y=10.6+Math.sin(T*2+c.position.x)*.3}
+    lavaTex.offset.set(T*.012,T*.02);
+  }else fadeV=0;
+  if(holeOn&&state==='fight'){
+    holeT-=dt;
+    if(holeT<=0){holeT=rnd(13,22);
+      const bots=F.filter(f=>!f.isP&&!f.dead&&!f.hole),cave=bots.filter(f=>f.world===1),arena=bots.filter(f=>f.world===0);
+      if(cave.length<5&&arena.length>5)warp(pick(arena),1);else if(cave.length)warp(pick(cave),0)}
+  }
   PADS.forEach(pd=>{pd.glow=Math.max(0,pd.glow-dt*2);const k=.5+.5*Math.sin(T*3+pd.x);pd.top.material.color.setScalar(.75+.25*k+pd.glow*.6);pd.beam.material.opacity=.09+.06*k+pd.glow*.25});
   for(const f of F){
     if(f===P)continue;
@@ -1560,8 +1641,11 @@ function frame(now){
     shake*=Math.exp(-raw*10);
     update(dt);
   }
+  applyWorld(holeOn&&state!=='menu'&&state!=='lobby'&&P?P.world:0);
   placeCamera();
   const inGame=state!=='menu'&&state!=='lobby'&&P;
+  holeGrp.visible=holeOn&&inGame;if(!inGame||state==='match')fadeV=0;
+  {const fe=$('fade'),v=fadeV.toFixed(2);if(fe._v!==v){fe._v=v;fe.style.opacity=v}}
   for(const f of F)if(f.model)f.model.visible=inGame;
   if(inGame){animFP(T);for(const f of F)if(f.model)animKnight(f,T);updateHUD()}
   else{swordFP.visible=maceFP.visible=shieldFP.visible=bowFP.group.visible=foodFP.visible=false}
