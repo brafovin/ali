@@ -485,8 +485,8 @@ const TM=(tex,o={})=>S(0xffffff,Object.assign({map:tex,bumpMap:tex,bumpScale:o.m
 const mkI=(geo)=>{const m=new THREE.InstancedMesh(geo,S(0xffffff,{roughness:.85}),NS);m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);m.frustumCulled=false;scene.add(m);return m};
 const mkI2=(geo,mat)=>{const m=new THREE.InstancedMesh(geo,mat,NS);m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);m.frustumCulled=false;scene.add(m);return m};
 const mNoise=S(0xffffff,{roughness:.9}),mSkinS=S(0xffffff,{roughness:.6});
-const armG=new THREE.CylinderGeometry(.055,.045,.56,8),hairG=new THREE.SphereGeometry(.19,12,8,0,TAU,0,Math.PI*.56);
-const iBody=mkI2(new THREE.CylinderGeometry(.2,.27,.72,10),mNoise),iHead=mkI2(new THREE.SphereGeometry(.17,12,9),mSkinS),iHair=mkI2(hairG,mNoise),iArmL=mkI2(armG,mSkinS),iArmR=mkI2(armG,mSkinS);
+const armG=new THREE.BoxGeometry(.1,.56,.1),hairG=new THREE.BoxGeometry(.34,.13,.34);hairG.translate(0,.1,0);
+const iBody=mkI2(new THREE.BoxGeometry(.5,.72,.32),mNoise),iHead=mkI2(new THREE.BoxGeometry(.3,.3,.3),mSkinS),iHair=mkI2(hairG,mNoise),iArmL=mkI2(armG,mSkinS),iArmR=mkI2(armG,mSkinS);
 {const c=new THREE.Color();specs.forEach((s,i)=>{
   c.set(s.cl);iBody.setColorAt(i,c);c.set(s.sk);iHead.setColorAt(i,c);iArmL.setColorAt(i,c);iArmR.setColorAt(i,c);c.set(s.hr);iHair.setColorAt(i,c);
 })}
@@ -658,7 +658,57 @@ function makeKnightLite(col,plumeCol){
   root.userData={legL,legR,body,head,armR:R.a,elR:R.el,armL:Lf.a,elL:Lf.el,sword,shield,bow:bowO,cape,food,mats};
   return root;
 }
+
+function makeKnightBox(col,plumeCol){
+  const root=new THREE.Group(),mats=[];const reg=m=>{mats.push(m);return m};
+  const steel=reg(MAT.steel()),steelD=reg(MAT.steelD()),gold=reg(MAT.gold()),leather=reg(MAT.leather()),skin=reg(MAT.skin());
+  const dark=reg(TM(TX.dark,{roughness:1}));
+  const clothM=reg(TM(cloth(col),{roughness:.88,side:THREE.DoubleSide})),tabM=reg(TM(tabardTex(col),{roughness:.88}));
+  const plume=reg(TM(cloth(plumeCol),{roughness:.9}));
+  const B=(w,h,d,mat,x,y,z,shadow=true)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.castShadow=shadow;m.position.set(x,y,z);return m};
+  // no legs: a square, tapered robe with a golden hem (square frustum), sways while walking
+  const legL=new THREE.Group(),legR=new THREE.Group();legL.position.y=.95;legR.position.y=.95;
+  const skirt=new THREE.Mesh(new THREE.CylinderGeometry(.5,.9,.95,4,1,false),clothM);skirt.rotation.y=Math.PI/4;skirt.position.y=-.475;skirt.castShadow=true;legL.add(skirt);
+  const hem=new THREE.Mesh(new THREE.CylinderGeometry(.865,.905,.09,4,1,false),gold);hem.rotation.y=Math.PI/4;hem.position.y=-.9;legL.add(hem);
+  root.add(legL);root.add(legR);
+  const body=new THREE.Group();body.position.y=.95;root.add(body);
+  body.add(B(.82,.2,.56,leather,0,.02,0));                  // belt
+  body.add(B(.9,.82,.58,steel,0,.6,0));                     // chest
+  body.add(B(.4,.7,.04,tabM,0,.55,.31));                    // tabard
+  body.add(B(.1,.09,.05,gold,0,.04,.31));                   // buckle
+  [-1,1].forEach(sd=>{body.add(B(.3,.2,.4,steelD,sd*.58,.9,0));body.add(B(.28,.08,.38,gold,sd*.58,1.02,0))});
+  body.add(B(.36,.12,.36,steelD,0,1.07,0));                 // gorget
+  const head=new THREE.Group();head.position.y=1.06;body.add(head);
+  head.add(B(.34,.34,.34,skin,0,.16,0));
+  head.add(B(.4,.28,.4,steel,0,.25,0));                      // helmet
+  head.add(B(.3,.07,.04,dark,0,.15,.2));                     // visor slit
+  head.add(B(.05,.26,.04,steelD,0,.1,.21));                  // nose guard
+  head.add(B(.08,.14,.34,plume,0,.46,-.02));                 // plume
+  const mkArm=(side)=>{
+    const a=new THREE.Group();a.position.set(side*.62,.76,0);body.add(a);
+    a.add(B(.2,.42,.2,clothM,0,-.22,0));
+    const el=new THREE.Group();el.position.y=-.42;a.add(el);
+    el.add(B(.19,.38,.19,steel,0,-.2,0));
+    el.add(B(.17,.15,.17,leather,0,-.44,0));
+    return {a,el};
+  };
+  const R=mkArm(1),Lf=mkArm(-1);
+  const sword=makeSword(1.0);sword.position.set(0,-.4,0);R.el.add(sword);
+  const food=new THREE.Group();food.position.set(0,-.44,.05);food.visible=false;R.el.add(food);
+  // square shield
+  const shield=new THREE.Group();const shM=reg(TM(cloth(col),{roughness:.7}));
+  shield.add(B(.62,.78,.07,shM,0,0,0));shield.add(B(.7,.86,.04,steelD,0,0,-.04));shield.add(B(.1,.7,.09,gold,0,0,.01));shield.add(B(.54,.1,.09,gold,0,.05,.01));
+  shield.position.set(-.5,.5,.3);shield.rotation.y=.3;body.add(shield);
+  const bowO=makeBow();bowO.group.position.set(-.4,.6,.46);bowO.group.rotation.y=Math.PI;bowO.group.visible=false;body.add(bowO.group);
+  const capeG=new THREE.BoxGeometry(.76,1.0,.05);capeG.translate(0,-.5,0);
+  const cape=new THREE.Mesh(capeG,clothM);cape.castShadow=true;cape.position.set(0,1.0,-.34);body.add(cape);
+  root.userData={legL,legR,body,head,armR:R.a,elR:R.el,armL:Lf.a,elL:Lf.el,sword,shield,bow:bowO,cape,food,mats};
+  return root;
+}
 function makeKnight(col,plumeCol,lite){
+  return makeKnightBox(col,plumeCol);
+}
+function makeKnightRound(col,plumeCol,lite){
   if(lite)return makeKnightLite(col,plumeCol);
   const root=new THREE.Group(),mats=[];
   const reg=m=>{mats.push(m);return m};
@@ -764,7 +814,7 @@ let enemyName='Brutus',P=null,E=null,F=[],foods=[],foodT=8,parts=[],texts=[],arr
 const R_MOVE=22.4;
 /* ================= SECOND WORLD: lava cave, reached through the hole (FFA) ================= */
 const WC=[{x:0,z:0},{x:0,z:1500}],R_CAVE=19.5;
-let curWorld=0,holeOn=false,fadeV=0,holeT=14;
+let curWorld=0,holeOn=false,fadeV=0,holeT=14,elimT=0,meetT=0;
 const PILLARS=[];
 const caveGrp=new THREE.Group();caveGrp.position.set(WC[1].x,0,WC[1].z);caveGrp.visible=false;scene.add(caveGrp);
 const lavaTex=rep(makeMap(256,256,n=>{const v=Math.pow(n,1.3);return [255*(.55+.45*v),60+150*v,14+30*v]}),9,9);
@@ -831,7 +881,7 @@ const MODES={
   '1v1':{name:'Duell 1v1',desc:'Du gegen einen Ritter · Best of 3, beide im Käfig',t0:1,t1:1,cages:true,reward:100},
   '2v2':{name:'Team 2v2',desc:'Du + 1 Verbündeter gegen 2 Ritter · erstes Team mit 10 Kills gewinnt',t0:2,t1:2,target:10,cages:true,reward:75,win:300},
   '3v3':{name:'Team 3v3',desc:'Du + 2 Verbündete gegen 3 Ritter · erstes Team mit 15 Kills gewinnt',t0:3,t1:3,target:15,cages:true,reward:75,win:400},
-  'ffa':{name:'Alle gegen alle',desc:'20 Kämpfer, jeder gegen jeden · 10 Kills · Springe ins Loch in der Mitte: unten wartet eine Lava-Höhle mit weiteren Kämpfern',n:20,target:10,time:300,reward:60,win:500}
+  'ffa':{name:'Alle gegen alle',desc:'20 Kämpfer, jeder gegen jeden · Wer stirbt, ist raus · Der letzte Überlebende gewinnt · Im Loch in der Mitte wartet eine Lava-Höhle',n:20,target:10,time:300,reward:60,win:500}
 };
 const BOTN=['Brutus','Maximus','Spartakus','Kratos','Gladius','Commodus','Aurelius','Titus','Marcus','Nero','Cassius','Flavius','Lucius','Octavian','Valerius','Cato','Draco','Hektor','Ajax','Leonidas','Brennus','Crixus','Varro','Rufus'];
 const PAL=[0xa8301f,0x2f6fb0,0x3a8f5e,0xc09a30,0x74489e,0xb8662e,0x2f8f9c,0x9c3a6c,0x555566,0x8a2f2f,0x3a5ea6,0x6a8f2f,0xc87a3a,0x4a4a9a,0x9a6a2f,0x2f9a7a,0xa0508a,0x5a6a7a,0x8a7a2f,0x7a3a2f];
@@ -846,7 +896,7 @@ function newFighter(o){
   const inv=isP?{apple:3+bonus.apple,bread:2+bonus.bread,meat:2+bonus.meat,wind:4+bonus.wind}:{apple:2,bread:2,meat:1,wind:0};
   return {i:isP?0:1,isP,team:o.team,name:o.name||'',kills:0,deaths:0,respT:0,prot:0,model:null,tgt:NOBODY,
     x:o.x,z:o.z,a:o.a,pitch:0,kx:0,kz:0,hp:100,ghost:100,atk:-1,hitDone:false,cd:0,stun:0,flash:0,heal:0,blocking:false,blockAmt:0,dead:false,fall:0,walk:0,moveAmt:0,
-    y:0,vy:0,peak:0,smash:false,smashHit:false,landDip:0,windCd:0,padCd:0,world:0,hole:false,holeCd:0,atkDur:.44,hw0:.16,hw1:.32,
+    y:0,vy:0,peak:0,smash:false,smashHit:false,landDip:0,windCd:0,padCd:0,world:0,hole:false,holeCd:0,out:false,atkDur:.44,hw0:.16,hw1:.32,
     weapon:0,oldW:0,visW:0,swapT:0,draw:0,arrows:isP?14+bonus.arrows:10,inv,eatT:0,eatType:null,eatPrev:0,
     spdMul:isP?1:DIFF[diff].spd,dmgMul:isP?1:DIFF[diff].dmg,ai:{blockT:0,reacted:false,range:2.3,rt:0,aggr:1,strafe:1,st:0,bowT:0,bowRest:0,swapRt:0}};
 }
@@ -870,7 +920,7 @@ function buildRoster(){
     }
     F.push(f);
   });
-  P=F[0];E=mode==='1v1'?F[1]:NOBODY;setHole(mode==='ffa');holeT=14;fadeV=0;enemyName=E.name||enemyName;
+  P=F[0];E=mode==='1v1'?F[1]:NOBODY;setHole(mode==='ffa');holeT=14;fadeV=0;elimT=0;meetT=0;enemyName=E.name||enemyName;
 }
 function nearestEnemy(f){let b=NOBODY,bd=1e9;for(const t of F){if(t===f||t.dead||t.team===f.team||t.world!==f.world||t.hole)continue;const d=(t.x-f.x)*(t.x-f.x)+(t.z-f.z)*(t.z-f.z);if(d<bd){bd=d;b=t}}return b}
 function respawn(f){
@@ -885,15 +935,15 @@ function feedColor(f){return f===P?'#ffe08a':(f.team===P.team?'#8fc0ff':'#ff9a8a
 function renderFeed(){$('feed').innerHTML=feedItems.map(x=>'<div>'+x.html+'</div>').join('')}
 function feed(k,v){feedItems.push({t:T,html:`<b style="color:${feedColor(k)}">${k.isP?'DU':k.name}</b> ⚔ <b style="color:${feedColor(v)}">${v.isP?'DU':v.name}</b>`});if(feedItems.length>5)feedItems.shift();renderFeed()}
 function onKill(f,o){
-  o.deaths++;o.respT=3.8;
+  o.deaths++;o.respT=3.8;if(mode==='ffa'){o.out=true;o.hole=false}
   if(f&&f!==o){f.kills++;teamKills[f.team]=(teamKills[f.team]||0)+1;feed(f,o);
     if(f.isP){const r=MODES[mode].reward;addMoney(r);floatText(new THREE.Vector3(o.x,2.7,o.z),'+$'+r,'#ffd96a',2.4);SND.coin()}}
-  if(o.isP&&mode!=='1v1')showMsg('K.O.','Zurück im Kampf in 4 Sekunden',2.4);
+  if(o.isP&&mode==='ffa')showMsg('AUSGESCHIEDEN','Du bist raus!',2.4);else if(o.isP&&mode!=='1v1')showMsg('K.O.','Zurück im Kampf in 4 Sekunden',2.4);
 }
 function renderScore(){
   const el=$('score');if(!P)return;
-  if(mode==='ffa'){const s=F.slice().sort((a,b)=>b.kills-a.kills),rank=s.indexOf(P)+1,left=Math.max(0,MODES.ffa.time-matchT);
-    el.innerHTML=`<div class="sc1">Platz ${rank}/20 · ${P.kills} Kills</div><div>Ziel ${MODES.ffa.target} · ${Math.floor(left/60)}:${String(Math.floor(left%60)).padStart(2,'0')}</div>`+s.slice(0,3).map((f,i)=>`<div class="r">${i+1}. ${f===P?'DU':f.name} <b>${f.kills}</b></div>`).join('')}
+  if(mode==='ffa'){const s=F.slice().sort((a,b)=>b.kills-a.kills),left=Math.max(0,MODES.ffa.time-matchT),alive=F.filter(f=>!f.out).length;
+    el.innerHTML=`<div class="sc1">Übrig: ${alive}/20 · ${P.kills} Kills</div><div>Letzter gewinnt · ${Math.floor(left/60)}:${String(Math.floor(left%60)).padStart(2,'0')}</div>`+s.slice(0,3).map((f,i)=>`<div class="r">${i+1}. ${f===P?'DU':f.name} <b>${f.kills}</b></div>`).join('')}
   else el.innerHTML=`<div class="sc1"><span style="color:#8fc0ff">BLAU ${teamKills[0]}</span> : <span style="color:#ff9a8a">${teamKills[1]} ROT</span></div><div>Ziel ${MODES[mode].target} Kills · du ${P.kills}</div>`;
 }
 function startMatch(m){
@@ -1422,6 +1472,10 @@ function update(dt){
     if(holeT<=0){holeT=rnd(13,22);
       const bots=F.filter(f=>!f.isP&&!f.dead&&!f.hole),cave=bots.filter(f=>f.world===1),arena=bots.filter(f=>f.world===0);
       if(cave.length<5&&arena.length>5)warp(pick(arena),1);else if(cave.length)warp(pick(cave),0)}
+    meetT-=dt;
+    if(meetT<=0&&!P.dead&&!P.hole){meetT=1.5;
+      const live=F.filter(f=>!f.isP&&!f.out&&!f.dead&&!f.hole);
+      if(live.length&&!live.some(f=>f.world===P.world)){const other=live.filter(f=>f.world!==P.world);if(other.length)warp(pick(other),P.world)}}
   }
   PADS.forEach(pd=>{pd.glow=Math.max(0,pd.glow-dt*2);const k=.5+.5*Math.sin(T*3+pd.x);pd.top.material.color.setScalar(.75+.25*k+pd.glow*.6);pd.beam.material.opacity=.09+.06*k+pd.glow*.25});
   for(const f of F){
@@ -1454,9 +1508,9 @@ function update(dt){
   }
   if(mode!=='1v1'&&state==='fight'){
     matchT+=dt;
-    for(const f of F)if(f.dead){f.respT-=dt;if(f.respT<=0)respawn(f)}
+    if(mode!=='ffa')for(const f of F)if(f.dead){f.respT-=dt;if(f.respT<=0)respawn(f)}
     const M=MODES[mode];let over=null;
-    if(mode==='ffa'){const top=F.reduce((a,b)=>b.kills>a.kills?b:a);if(top.kills>=M.target||matchT>=M.time)over={w:top}}
+    if(mode==='ffa'){const alive=F.filter(f=>!f.out);if(P.out){elimT+=dt;if(elimT>2.4)over={w:null}}else if(alive.length<=1||matchT>=M.time)over={w:alive[0]||P}}
     else if(teamKills[0]>=M.target)over={wt:0};else if(teamKills[1]>=M.target)over={wt:1};
     if(over)endMulti(over);
   }
@@ -1485,8 +1539,9 @@ function endMatch(){
 function endMulti(over){
   const M=MODES[mode];
   if(mode==='ffa'){
-    const sorted=F.slice().sort((a,b)=>b.kills-a.kills||a.deaths-b.deaths),rank=sorted.indexOf(P)+1,b=rank===1?M.win:rank<=3?250:rank<=10?100:25;
-    addMoney(b);showEnd(rank===1,rank===1?'SIEG!':'PLATZ '+rank,`${rank}. von 20 · ${P.kills} Kills · Sieger: ${sorted[0].isP?'DU':sorted[0].name} (${sorted[0].kills} Kills) · Bonus +$${b}`);
+    const alive=F.filter(f=>!f.out),rank=P.out?alive.length+1:1,b=rank===1?M.win:rank<=3?250:rank<=10?100:25;
+    const win=alive.slice().sort((a,b)=>b.kills-a.kills)[0];
+    addMoney(b);showEnd(rank===1,rank===1?'SIEG!':'PLATZ '+rank,`${rank}. von 20 · ${P.kills} Kills · ${rank===1?'Du bist der letzte Überlebende!':'Sieger: '+(win?win.name:'?')} · Bonus +$${b}`);
   }else{
     const win=over.wt===P.team,b=win?M.win:100;addMoney(b);
     showEnd(win,win?'SIEG!':'NIEDERLAGE',`${teamKills[0]} : ${teamKills[1]} Kills · deine Kills: ${P.kills} · Bonus +$${b}`);
